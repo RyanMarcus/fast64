@@ -24,7 +24,7 @@
 
 // Use Google Highway for portable SIMD
 #undef HWY_TARGET_INCLUDE
-#define HWY_TARGET_INCLUDE "cpp/lookup.cpp"
+#define HWY_TARGET_INCLUDE "lookup.cpp"
 #include "hwy/foreach_target.h"
 #include "hwy/highway.h"
 
@@ -36,37 +36,37 @@ namespace HWY_NAMESPACE {
 namespace hn = hwy::HWY_NAMESPACE;
 
 // Count how many elements in ptr are less than query (i.e., query > ptr[i])
+// Keys are sorted, so we break early once we find a key that doesn't match
 template<typename T>
 HWY_INLINE int count_greater_impl(const T* HWY_RESTRICT ptr, T query) {
-    const hn::ScalableTag<T> d;
     constexpr size_t N = sizeof(T) == 8 ? 8 : 16; // 8 for u64, 16 for u32
 
-    // Load the data
-    const auto page = hn::LoadU(d, ptr);
-
-    // Create vector with query value
-    const auto key = hn::Set(d, query);
-
-    // Compare: key > page (i.e., query > ptr[i])
-    const auto mask = hn::Gt(key, page);
-
-    // Count the number of true bits
-    return static_cast<int>(hn::CountTrue(d, mask));
+    int count = 0;
+    for (size_t i = 0; i < N; i++) {
+        if (query > ptr[i]) {
+            count++;
+        } else {
+            break;  // Early exit since keys are sorted
+        }
+    }
+    return count;
 }
 
 // Count how many elements in ptr are less than or equal to query
+// Keys are sorted, so we break early once we find a key that doesn't match
 template<typename T>
 HWY_INLINE int count_greater_eq_impl(const T* HWY_RESTRICT ptr, T query) {
-    const hn::ScalableTag<T> d;
     constexpr size_t N = sizeof(T) == 8 ? 8 : 16;
 
-    const auto page = hn::LoadU(d, ptr);
-    const auto key = hn::Set(d, query);
-
-    // Compare: key >= page
-    const auto mask = hn::Ge(key, page);
-
-    return static_cast<int>(hn::CountTrue(d, mask));
+    int count = 0;
+    for (size_t i = 0; i < N; i++) {
+        if (query >= ptr[i]) {
+            count++;
+        } else {
+            break;  // Early exit since keys are sorted
+        }
+    }
+    return count;
 }
 
 // Instantiate for uint64_t
@@ -89,7 +89,7 @@ HWY_INLINE int count_greater_eq32(const std::uint32_t* ptr, std::uint32_t query)
 
 // Lookup functions using Highway SIMD
 HWY_INLINE void fast_lookup64_impl(
-    const std::uint64_t** internal_pages,
+    const std::uint64_t* const* internal_pages,
     std::uint64_t num_internal_pages,
     const std::uint64_t* leaf_page,
     std::uint64_t query,
@@ -118,7 +118,7 @@ HWY_INLINE void fast_lookup64_impl(
 }
 
 HWY_INLINE void fast_lookup32_impl(
-    const std::uint32_t** internal_pages,
+    const std::uint32_t* const* internal_pages,
     std::uint32_t num_internal_pages,
     const std::uint32_t* leaf_page,
     std::uint32_t query,
@@ -161,7 +161,7 @@ HWY_EXPORT(fast_lookup32_impl);
 
 // Dynamic dispatch wrappers
 void fast_lookup64_dynamic(
-    const std::uint64_t** internal_pages,
+    const std::uint64_t* const* internal_pages,
     std::uint64_t num_internal_pages,
     const std::uint64_t* leaf_page,
     std::uint64_t query,
@@ -174,7 +174,7 @@ void fast_lookup64_dynamic(
 }
 
 void fast_lookup32_dynamic(
-    const std::uint32_t** internal_pages,
+    const std::uint32_t* const* internal_pages,
     std::uint32_t num_internal_pages,
     const std::uint32_t* leaf_page,
     std::uint32_t query,
@@ -192,7 +192,7 @@ void fast_lookup32_dynamic(
 extern "C" {
 
 void fast_lookup64(
-    const std::uint64_t** internal_pages,
+    const std::uint64_t* const* internal_pages,
     std::uint64_t num_internal_pages,
     const std::uint64_t* leaf_page,
     std::uint64_t query,
@@ -205,7 +205,7 @@ void fast_lookup64(
 }
 
 void fast_lookup32(
-    const std::uint32_t** internal_pages,
+    const std::uint32_t* const* internal_pages,
     std::uint32_t num_internal_pages,
     const std::uint32_t* leaf_page,
     std::uint32_t query,

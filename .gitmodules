@@ -1,0 +1,3 @@
+[submodule "fast64-original-rust-impl"]
+	path = fast64-original-rust-impl
+	url = https://github.com/RyanMarcus/fast64.git

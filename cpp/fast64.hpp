@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -54,6 +55,11 @@ public:
     using value_type = T;
     using size_type = std::size_t;
     using difference_type = std::ptrdiff_t;
+
+    template<typename U>
+    struct rebind {
+        using other = AlignedAllocator<U, Alignment>;
+    };
 
     AlignedAllocator() noexcept = default;
 
@@ -103,7 +109,7 @@ using AlignedVector = std::vector<T, AlignedAllocator<T>>;
 // Forward declarations for SIMD lookup functions
 extern "C" {
     void fast_lookup64(
-        const std::uint64_t** internal_pages,
+        const std::uint64_t* const* internal_pages,
         std::uint64_t num_internal_pages,
         const std::uint64_t* leaf_page,
         std::uint64_t query,
@@ -112,7 +118,7 @@ extern "C" {
     );
 
     void fast_lookup32(
-        const std::uint32_t** internal_pages,
+        const std::uint32_t* const* internal_pages,
         std::uint32_t num_internal_pages,
         const std::uint32_t* leaf_page,
         std::uint32_t query,
@@ -264,7 +270,7 @@ public:
         }
 
         // Reverse to get top-down order
-        std::ranges::reverse(temp_layers);
+        std::reverse(temp_layers.begin(), temp_layers.end());
         internal_layers_ = std::move(temp_layers);
 
         // Build pointer array for fast lookup
@@ -399,44 +405,3 @@ FAST<std::uint32_t>::fast_lookup(std::uint32_t key) const {
 }
 
 } // namespace fast64
-
-// C API for compatibility
-extern "C" {
-    // uint64_t API
-    fast64::FAST<std::uint64_t>* create_fast64(
-        const std::uint64_t* keys,
-        std::uint64_t num_keys,
-        const std::uint64_t* values,
-        std::uint64_t num_values
-    );
-
-    void lookup_fast64(
-        const fast64::FAST<std::uint64_t>* tree,
-        std::uint64_t key,
-        std::uint64_t* out1,
-        std::uint64_t* out2
-    );
-
-    void destroy_fast64(fast64::FAST<std::uint64_t>* tree);
-
-    std::uint64_t size_fast64(const fast64::FAST<std::uint64_t>* tree);
-
-    // uint32_t API
-    fast64::FAST<std::uint32_t>* create_fast32(
-        const std::uint32_t* keys,
-        std::uint32_t num_keys,
-        const std::uint32_t* values,
-        std::uint32_t num_values
-    );
-
-    void lookup_fast32(
-        const fast64::FAST<std::uint32_t>* tree,
-        std::uint32_t key,
-        std::uint32_t* out1,
-        std::uint32_t* out2
-    );
-
-    void destroy_fast32(fast64::FAST<std::uint32_t>* tree);
-
-    std::uint64_t size_fast32(const fast64::FAST<std::uint32_t>* tree);
-}

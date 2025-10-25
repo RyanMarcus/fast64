@@ -19,7 +19,8 @@
 //
 // < end copyright >
 
-#include <catch2/catch_test_macros.hpp>
+#define CATCH_CONFIG_MAIN
+#include "../test/catch_amalgamated.hpp"
 #include "fast64.hpp"
 #include <vector>
 #include <limits>
@@ -233,58 +234,4 @@ TEST_CASE("Metadata tests", "[metadata]") {
     SECTION("size") {
         REQUIRE(tree.size() > 0);
     }
-}
-
-TEST_CASE("C API - uint64_t", "[c_api][uint64_t]") {
-    std::uint64_t keys[] = {2, 4, 6, 8};
-    std::uint64_t values[] = {10, 20, 30, 40};
-
-    auto* tree = create_fast64(keys, 4, values, 4);
-    REQUIRE(tree != nullptr);
-
-    std::uint64_t out1, out2;
-
-    lookup_fast64(tree, 0, &out1, &out2);
-    REQUIRE(out1 == 0);
-    REQUIRE(out2 == 10);
-
-    lookup_fast64(tree, 5, &out1, &out2);
-    REQUIRE(out1 == 20);
-    REQUIRE(out2 == 30);
-
-    lookup_fast64(tree, 8, &out1, &out2);
-    REQUIRE(out1 == 40);
-    REQUIRE(out2 == std::numeric_limits<std::uint64_t>::max());
-
-    auto size = size_fast64(tree);
-    REQUIRE(size > 0);
-
-    destroy_fast64(tree);
-}
-
-TEST_CASE("C API - uint32_t", "[c_api][uint32_t]") {
-    std::uint32_t keys[] = {2, 4, 6, 8};
-    std::uint32_t values[] = {10, 20, 30, 40};
-
-    auto* tree = create_fast32(keys, 4, values, 4);
-    REQUIRE(tree != nullptr);
-
-    std::uint32_t out1, out2;
-
-    lookup_fast32(tree, 0, &out1, &out2);
-    REQUIRE(out1 == 0);
-    REQUIRE(out2 == 10);
-
-    lookup_fast32(tree, 5, &out1, &out2);
-    REQUIRE(out1 == 20);
-    REQUIRE(out2 == 30);
-
-    lookup_fast32(tree, 8, &out1, &out2);
-    REQUIRE(out1 == 40);
-    REQUIRE(out2 == std::numeric_limits<std::uint32_t>::max());
-
-    auto size = size_fast32(tree);
-    REQUIRE(size > 0);
-
-    destroy_fast32(tree);
 }

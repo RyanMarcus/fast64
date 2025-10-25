@@ -37,7 +37,6 @@ endif()
 
 # Main library
 add_library(fast64_cpp
-    cpp/fast64.cpp
     cpp/lookup.cpp
 )
 
@@ -54,13 +53,13 @@ option(BUILD_TESTS "Build tests" ON)
 if(BUILD_TESTS)
     enable_testing()
 
-    # Fetch Catch2 (header-only)
-    FetchContent_Declare(
-        Catch2
-        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG        v3.5.1
+    # Use single-header Catch2
+    add_library(catch2_amalgamated STATIC
+        test/catch_amalgamated.cpp
     )
-    FetchContent_MakeAvailable(Catch2)
+    target_include_directories(catch2_amalgamated PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/test
+    )
 
     add_executable(fast64_tests
         cpp/tests.cpp
@@ -68,12 +67,11 @@ if(BUILD_TESTS)
 
     target_link_libraries(fast64_tests
         PRIVATE fast64_cpp
-        PRIVATE Catch2::Catch2WithMain
+        PRIVATE catch2_amalgamated
     )
 
     include(CTest)
-    include(Catch)
-    catch_discover_tests(fast64_tests)
+    add_test(NAME fast64_tests COMMAND fast64_tests)
 endif()
 
 # Optional: Build benchmarks
