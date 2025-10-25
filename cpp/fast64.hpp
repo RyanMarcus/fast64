@@ -32,14 +32,33 @@
 #include <span>
 #include <cassert>
 #include <cstring>
+#include <new>
 
 namespace fast64 {
 
-// 64B is the cache line size, but we want to store
-// a full cache line of keys followed by a full cache
-// line of values, so we'll double it and then
-// pack values as if we were filling half a cache line.
-inline constexpr std::size_t CACHE_LINE_SIZE = 128;
+// Hardware cache line size detection
+// C++17 provides hardware_destructive_interference_size which represents
+// the minimum offset between two objects to avoid false sharing (typically the cache line size)
+#ifdef __cpp_lib_hardware_interference_size
+    inline constexpr std::size_t HARDWARE_CACHE_LINE_SIZE = std::hardware_destructive_interference_size;
+#else
+    // Fallback: Most modern x86/ARM processors use 64-byte cache lines
+    // Some ARM chips use 128 bytes, but 64 is the safe conservative default
+    inline constexpr std::size_t HARDWARE_CACHE_LINE_SIZE = 64;
+#endif
+
+// FAST layout: We store a full cache line of keys followed by a full cache line of values
+// This means we need 2x the hardware cache line size for our logical "page"
+// For 64-byte cache lines: 64 bytes of keys + 64 bytes of values = 128 bytes total
+inline constexpr std::size_t CACHE_LINE_SIZE = HARDWARE_CACHE_LINE_SIZE * 2;
+
+// Compile-time verification that cache line size is reasonable
+static_assert(HARDWARE_CACHE_LINE_SIZE >= 32 && HARDWARE_CACHE_LINE_SIZE <= 256,
+              "Hardware cache line size must be between 32 and 256 bytes");
+static_assert(CACHE_LINE_SIZE >= 64 && CACHE_LINE_SIZE <= 512,
+              "FAST cache line size (2x hardware) must be between 64 and 512 bytes");
+static_assert((CACHE_LINE_SIZE & (CACHE_LINE_SIZE - 1)) == 0,
+              "CACHE_LINE_SIZE must be a power of 2");
 
 // C++20 Concept replacing Rust's FastKey trait
 template<typename T>
